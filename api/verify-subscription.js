@@ -52,7 +52,7 @@ export default async function handler(req, res) {
 
     const expectedSignature = crypto
       .createHmac("sha256", keySecret)
-      .update(`${razorpay_subscription_id}|${razorpay_payment_id}`)
+      .update(`${razorpay_payment_id}|${razorpay_subscription_id}`)
       .digest("hex");
 
     if (expectedSignature !== razorpay_signature) {
