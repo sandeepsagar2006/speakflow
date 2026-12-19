@@ -1,0 +1,959 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpeakFlow - Online Teleprompter</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f3f7fa;
+  color:#102039;
+}
+header{
+  background:#08172c;
+  color:white;
+  padding:16px 5%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.logo{
+  font-size:27px;
+  font-weight:bold;
+  color:#50d6bd;
+}
+button{
+  border:0;
+  border-radius:9px;
+  padding:12px 18px;
+  background:#16b99e;
+  color:#06251f;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:hover{opacity:.88}
+button.secondary{background:#263b57;color:white}
+button.danger{background:#d94c4c;color:white}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea{
+  width:100%;
+  padding:13px;
+  border:1px solid #ccd5df;
+  border-radius:9px;
+  font-size:16px;
+  margin:7px 0 14px;
+}
+textarea{min-height:150px;resize:vertical}
+main{max-width:1100px;margin:30px auto;padding:0 18px}
+.panel{
+  background:white;
+  padding:25px;
+  border-radius:15px;
+  margin-bottom:20px;
+  box-shadow:0 3px 15px #1020390c;
+}
+h1,h2,h3{margin-top:0}
+.hidden{display:none!important}
+.auth{max-width:460px;margin:45px auto}
+.auth button{width:100%;margin:5px 0}
+.row{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+.row button{flex:1}
+.nav-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.nav-buttons button{flex:initial}
+.script-item{
+  border:1px solid #e0e6ec;
+  padding:14px;
+  border-radius:10px;
+  margin:10px 0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.script-item strong{overflow-wrap:anywhere}
+#screen{
+  background:#07172b;
+  color:white;
+  border-radius:13px;
+  padding:30px 5%;
+  min-height:65vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  font-size:38px;
+  line-height:1.55;
+  overflow:auto;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.controls{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:14px;
+}
+.controls button{flex:1;min-width:100px}
+.small{color:#64748b;font-size:14px}
+#status,#saveMessage{margin:10px 0;color:#087c68}
+.error{color:#d33!important}
+progress{width:100%;height:12px}
+label{font-weight:bold}
+.section-heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+#userEmail{color:white;font-size:14px}
+.empty-message{padding:15px;color:#64748b}
+@media(max-width:600px){
+  #screen{font-size:27px;min-height:55vh;padding:20px}
+  .panel{padding:17px}
+  header{padding:15px}
+  .script-item{align-items:flex-start}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">🎤 SpeakFlow</div>
+
+  <div class="row" style="width:auto">
+    <span id="userEmail"></span>
+
+    <div id="navButtons" class="nav-buttons hidden">
+      <button class="secondary" id="navScriptsBtn">My Scripts</button>
+      <button class="secondary" id="navTeleprompterBtn">Teleprompter</button>
+    </div>
+
+    <button id="logoutBtn" class="secondary hidden">Logout</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- LOGIN / SIGNUP -->
+  <section id="authSection" class="panel auth">
+    <h2>Welcome to SpeakFlow</h2>
+    <p class="small">Login or create your free account.</p>
+
+    <label>Email</label>
+    <input
+      id="email"
+      type="email"
+      placeholder="Enter your email"
+      autocomplete="email"
+    >
+
+    <label>Password</label>
+    <input
+      id="password"
+      type="password"
+      placeholder="Minimum 6 characters"
+      autocomplete="current-password"
+    >
+
+    <div class="row">
+      <button id="signupBtn">Sign Up</button>
+      <button id="loginBtn" class="secondary">Login</button>
+    </div>
+
+    <button id="resetBtn" class="secondary">Forgot Password?</button>
+    <p id="authMessage" class="small" aria-live="polite"></p>
+  </section>
+
+
+  <!-- MAIN APP -->
+  <section id="appSection" class="hidden">
+
+    <!-- MY SCRIPTS -->
+    <div id="scriptsSection">
+
+      <div class="panel">
+        <h2>My Scripts</h2>
+        <p class="small">
+          Your scripts are saved securely in your online account.
+        </p>
+
+        <label>Script Title</label>
+        <input id="scriptTitle" placeholder="Enter script title">
+
+        <label>Your Script</label>
+        <textarea
+          id="scriptContent"
+          placeholder="Paste your speech or presentation here..."
+        ></textarea>
+
+        <div class="row">
+          <button id="saveBtn">Save Script Online</button>
+          <button id="clearBtn" class="secondary">Clear</button>
+        </div>
+
+        <p id="saveMessage" class="small" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <h3>Saved Scripts</h3>
+        <div id="scriptList">
+          Loading scripts...
+        </div>
+      </div>
+
+    </div>
+
+
+    <!-- TELEPROMPTER -->
+    <div id="teleprompterSection">
+
+      <div class="panel">
+        <h2>Teleprompter</h2>
+
+        <p class="small">
+          Open or write a script in My Scripts, then press Prepare.
+        </p>
+
+        <label>
+          Reading Speed:
+          <span id="speedValue">130</span> WPM
+        </label>
+        <input
+          id="speed"
+          type="range"
+          min="60"
+          max="220"
+          value="130"
+        >
+
+        <label>Pause between sentences (seconds)</label>
+        <input
+          id="pause"
+          type="number"
+          min="0"
+          max="5"
+          step=".5"
+          value="1"
+        >
+
+        <label>Font Size</label>
+        <input
+          id="fontSize"
+          type="range"
+          min="22"
+          max="70"
+          value="38"
+        >
+
+        <div id="screen">
+          Your script will appear here.
+        </div>
+
+        <p id="progressText" class="small">
+          Prepare a script to begin.
+        </p>
+
+        <progress id="progress" value="0" max="100"></progress>
+
+        <div class="controls">
+          <button id="prepareBtn">Prepare</button>
+          <button id="startBtn">Start / Resume</button>
+          <button id="pauseBtn" class="secondary">Pause</button>
+          <button id="prevBtn" class="secondary">Previous</button>
+          <button id="nextBtn" class="secondary">Next</button>
+          <button id="restartBtn" class="secondary">Restart</button>
+          <button id="fullBtn" class="secondary">Full Screen</button>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+</main>
+
+
+<script>
+/* ==================================
+   SUPABASE CONFIGURATION
+================================== */
+
+const SUPABASE_URL = "https://lriylmlrjkqwayljjeie.supabase.co";
+const SUPABASE_KEY = "sb_publishable_RO963zwgVU0C_AmdvYvfyQ_EFq9UiRQ";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+
+/* ==================================
+   GLOBAL VARIABLES
+================================== */
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let editingId = null;
+
+let sentences = [];
+let currentIndex = 0;
+let timer = null;
+let running = false;
+let finished = false;
+let saving = false;
+let authReady = false;
+
+
+/* ==================================
+   MESSAGE FUNCTION
+================================== */
+
+function message(id, text, isError = false) {
+  const element = $(id);
+  element.textContent = text;
+  element.classList.toggle("error", isError);
+}
+
+
+/* ==================================
+   AUTHENTICATION
+================================== */
+
+function getCredentials() {
+  return {
+    email: $("email").value.trim(),
+    password: $("password").value
+  };
+}
+
+async function signup() {
+  const {email,password} = getCredentials();
+
+  if(!email || password.length < 6) {
+    message(
+      "authMessage",
+      "Enter a valid email and password of at least 6 characters.",
+      true
+    );
+    return;
+  }
+
+  $("signupBtn").disabled = true;
+  message("authMessage","Creating account...");
+
+  try {
+    const {data,error} = await client.auth.signUp({
+      email,
+      password
+    });
+
+    if(error) throw error;
+
+    if(data.session) {
+      message("authMessage","Account created successfully!");
+    } else {
+      message(
+        "authMessage",
+        "Account created! Please check your email and confirm your account, then log in."
+      );
+    }
+
+  } catch(error) {
+    message("authMessage",error.message || "Signup failed.",true);
+  } finally {
+    $("signupBtn").disabled = false;
+  }
+}
+
+
+async function login() {
+  const {email,password} = getCredentials();
+
+  if(!email || !password) {
+    return message("authMessage","Enter email and password.",true);
+  }
+
+  $("loginBtn").disabled = true;
+  message("authMessage","Logging in...");
+
+  try {
+    const {error} = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if(error) throw error;
+
+    message("authMessage","Login successful!");
+
+  } catch(error) {
+    message("authMessage",error.message || "Login failed.",true);
+  } finally {
+    $("loginBtn").disabled = false;
+  }
+}
+
+
+async function resetPassword() {
+  const email = $("email").value.trim();
+
+  if(!email) {
+    return message("authMessage","Enter your email first.",true);
+  }
+
+  message("authMessage","Sending password reset email...");
+
+  try {
+    const {error} = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin
+    });
+
+    if(error) throw error;
+
+    message(
+      "authMessage",
+      "If the account exists, a password reset email will be sent."
+    );
+
+  } catch(error) {
+    message("authMessage",error.message || "Could not send reset email.",true);
+  }
+}
+
+
+async function logout() {
+  stopTimer();
+
+  try {
+    const {error} = await client.auth.signOut();
+    if(error) throw error;
+
+  } catch(error) {
+    alert(error.message || "Logout failed.");
+  }
+}
+
+
+/* ==================================
+   LOGIN / LOGOUT SCREEN
+================================== */
+
+function showLoggedIn(user) {
+  if(!user) return;
+
+  const userChanged = currentUser?.id !== user.id;
+  currentUser = user;
+
+  $("authSection").classList.add("hidden");
+  $("appSection").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  $("navButtons").classList.remove("hidden");
+
+  $("userEmail").textContent = user.email || "";
+
+  if(userChanged || !authReady) {
+    authReady = true;
+    clearEditor();
+    loadScripts();
+  }
+}
+
+
+function showLoggedOut() {
+  stopTimer();
+
+  currentUser = null;
+  editingId = null;
+  authReady = false;
+
+  $("authSection").classList.remove("hidden");
+  $("appSection").classList.add("hidden");
+  $("logoutBtn").classList.add("hidden");
+  $("navButtons").classList.add("hidden");
+
+  $("userEmail").textContent = "";
+}
+
+
+/* ==================================
+   NAVIGATION
+================================== */
+
+function goToScripts() {
+  $("scriptsSection").scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+}
+
+function goToTeleprompter() {
+  $("teleprompterSection").scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+}
+
+
+/* ==================================
+   LOAD SAVED SCRIPTS
+================================== */
+
+async function loadScripts() {
+  if(!currentUser) return;
+
+  $("scriptList").textContent = "Loading scripts...";
+
+  try {
+    const {data,error} = await client
+      .from("scripts")
+      .select("*")
+      .order("created_at",{ascending:false});
+
+    if(error) throw error;
+
+    if(!data || data.length === 0) {
+      $("scriptList").innerHTML =
+        '<div class="empty-message">No scripts saved yet. Create your first script above.</div>';
+      return;
+    }
+
+    $("scriptList").innerHTML = "";
+
+    data.forEach(script => {
+      const item = document.createElement("div");
+      item.className = "script-item";
+
+      const title = document.createElement("strong");
+      title.textContent = script.title;
+
+      const actions = document.createElement("div");
+      actions.className = "row";
+      actions.style.width = "auto";
+
+      const open = document.createElement("button");
+      open.textContent = "Open";
+
+      open.onclick = () => {
+        stopTimer();
+
+        $("scriptTitle").value = script.title;
+        $("scriptContent").value = script.content;
+
+        editingId = script.id;
+
+        message(
+          "saveMessage",
+          "Script opened. Edit it and press Save Script Online."
+        );
+
+        goToScripts();
+      };
+
+      const remove = document.createElement("button");
+      remove.textContent = "Delete";
+      remove.className = "danger";
+
+      remove.onclick = () => deleteScript(script.id);
+
+      actions.append(open,remove);
+      item.append(title,actions);
+
+      $("scriptList").append(item);
+    });
+
+  } catch(error) {
+    $("scriptList").textContent =
+      error.message || "Could not load scripts. Check your internet connection.";
+  }
+}
+
+
+/* ==================================
+   SAVE / UPDATE SCRIPT
+================================== */
+
+async function saveScript() {
+  if(!currentUser || saving) return;
+
+  const title = $("scriptTitle").value.trim();
+  const content = $("scriptContent").value.trim();
+
+  if(!title || !content) {
+    return message(
+      "saveMessage",
+      "Please enter both title and script.",
+      true
+    );
+  }
+
+  saving = true;
+  $("saveBtn").disabled = true;
+  message("saveMessage","Saving online...");
+
+  try {
+    let result;
+
+    if(editingId) {
+      result = await client
+        .from("scripts")
+        .update({
+          title,
+          content,
+          updated_at:new Date().toISOString()
+        })
+        .eq("id",editingId)
+        .eq("user_id",currentUser.id);
+
+    } else {
+      result = await client
+        .from("scripts")
+        .insert({
+          title,
+          content,
+          user_id:currentUser.id
+        });
+    }
+
+    if(result.error) throw result.error;
+
+    editingId = null;
+
+    message("saveMessage","Saved successfully online!");
+
+    await loadScripts();
+
+  } catch(error) {
+    message(
+      "saveMessage",
+      error.message || "Could not save script. Please try again.",
+      true
+    );
+  } finally {
+    saving = false;
+    $("saveBtn").disabled = false;
+  }
+}
+
+
+/* ==================================
+   DELETE SCRIPT
+================================== */
+
+async function deleteScript(id) {
+  if(!currentUser) return;
+
+  if(!confirm("Are you sure you want to delete this script?")) {
+    return;
+  }
+
+  try {
+    const {error} = await client
+      .from("scripts")
+      .delete()
+      .eq("id",id)
+      .eq("user_id",currentUser.id);
+
+    if(error) throw error;
+
+    if(editingId === id) {
+      clearEditor();
+    }
+
+    await loadScripts();
+
+  } catch(error) {
+    alert(error.message || "Could not delete script.");
+  }
+}
+
+
+/* ==================================
+   CLEAR EDITOR
+================================== */
+
+function clearEditor() {
+  $("scriptTitle").value = "";
+  $("scriptContent").value = "";
+
+  editingId = null;
+
+  message("saveMessage","");
+}
+
+
+/* ==================================
+   TELEPROMPTER PREPARATION
+================================== */
+
+function prepareScript() {
+  stopTimer();
+
+  const text = $("scriptContent").value.trim();
+
+  if(!text) {
+    alert("Please enter or open a script first.");
+    return;
+  }
+
+  sentences = text
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  currentIndex = 0;
+  finished = false;
+
+  showSentence();
+}
+
+
+/* ==================================
+   SHOW CURRENT SENTENCE
+================================== */
+
+function showSentence() {
+  if(!sentences.length) return;
+
+  $("screen").textContent = sentences[currentIndex] || "";
+
+  $("progress").value =
+    ((currentIndex + 1) / sentences.length) * 100;
+
+  $("progressText").textContent =
+    "Sentence " + (currentIndex + 1) +
+    " of " + sentences.length;
+}
+
+
+/* ==================================
+   SENTENCE TIMING
+================================== */
+
+function sentenceDuration(sentence) {
+  const words = sentence.split(/\s+/).filter(Boolean).length;
+
+  const wpm = Math.max(1,Number($("speed").value) || 130);
+  const pause = Math.max(0,Number($("pause").value) || 0);
+
+  let extra = 0;
+
+  if(/[?？]$/.test(sentence)) extra = 0.4;
+  if(/[!！]$/.test(sentence)) extra = 0.3;
+
+  const duration = ((words / wpm) * 60 + pause + extra) * 1000;
+
+  return Math.max(1500,duration);
+}
+
+
+/* ==================================
+   TIMER CONTROLS
+================================== */
+
+function stopTimer() {
+  if(timer) {
+    clearTimeout(timer);
+  }
+
+  timer = null;
+  running = false;
+}
+
+
+function advance() {
+  if(!running) return;
+
+  if(currentIndex < sentences.length - 1) {
+    currentIndex++;
+
+    showSentence();
+
+    timer = setTimeout(
+      advance,
+      sentenceDuration(sentences[currentIndex])
+    );
+
+  } else {
+    stopTimer();
+
+    finished = true;
+
+    $("screen").textContent = "Presentation completed!";
+    $("progressText").textContent = "You have reached the end.";
+    $("progress").value = 100;
+  }
+}
+
+
+function startTimer() {
+  if(!sentences.length) {
+    prepareScript();
+  }
+
+  if(!sentences.length || running) return;
+
+  if(finished) {
+    currentIndex = 0;
+    finished = false;
+    showSentence();
+  }
+
+  running = true;
+
+  timer = setTimeout(
+    advance,
+    sentenceDuration(sentences[currentIndex])
+  );
+}
+
+
+function moveStep(direction) {
+  stopTimer();
+
+  if(!sentences.length) return;
+
+  finished = false;
+
+  currentIndex = Math.max(
+    0,
+    Math.min(sentences.length - 1,currentIndex + direction)
+  );
+
+  showSentence();
+}
+
+
+function restartTeleprompter() {
+  stopTimer();
+
+  if(!sentences.length) {
+    prepareScript();
+    return;
+  }
+
+  currentIndex = 0;
+  finished = false;
+
+  showSentence();
+}
+
+
+/* ==================================
+   FULL SCREEN
+================================== */
+
+async function toggleFullscreen() {
+  try {
+    if(!document.fullscreenElement) {
+      await $("screen").requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+
+  } catch(error) {
+    alert("Full screen is not available in this browser.");
+  }
+}
+
+
+/* ==================================
+   BUTTON EVENTS
+================================== */
+
+$("signupBtn").onclick = signup;
+$("loginBtn").onclick = login;
+$("resetBtn").onclick = resetPassword;
+$("logoutBtn").onclick = logout;
+
+$("navScriptsBtn").onclick = goToScripts;
+$("navTeleprompterBtn").onclick = goToTeleprompter;
+
+$("saveBtn").onclick = saveScript;
+$("clearBtn").onclick = clearEditor;
+
+$("prepareBtn").onclick = prepareScript;
+$("startBtn").onclick = startTimer;
+$("pauseBtn").onclick = stopTimer;
+
+$("prevBtn").onclick = () => moveStep(-1);
+$("nextBtn").onclick = () => moveStep(1);
+
+$("restartBtn").onclick = restartTeleprompter;
+$("fullBtn").onclick = toggleFullscreen;
+
+
+/* ==================================
+   SETTINGS EVENTS
+================================== */
+
+$("speed").oninput = () => {
+  $("speedValue").textContent = $("speed").value;
+};
+
+$("fontSize").oninput = () => {
+  $("screen").style.fontSize = $("fontSize").value + "px";
+};
+
+
+/* ==================================
+   SUPABASE AUTH SESSION
+================================== */
+
+client.auth.onAuthStateChange((event,session) => {
+  if(session?.user) {
+    showLoggedIn(session.user);
+  } else {
+    showLoggedOut();
+  }
+});
+
+
+/* ==================================
+   INITIALIZE APP
+================================== */
+
+(async function init() {
+  try {
+    const {data,error} = await client.auth.getSession();
+
+    if(error) throw error;
+
+    if(data.session?.user) {
+      showLoggedIn(data.session.user);
+    } else {
+      showLoggedOut();
+    }
+
+  } catch(error) {
+    showLoggedOut();
+
+    message(
+      "authMessage",
+      error.message || "Could not connect to Supabase.",
+      true
+    );
+  }
+})();
+
+</script>
+
+</body>
+</html>
